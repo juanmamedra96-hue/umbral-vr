@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Umbral</title>
+<meta name="claude:search" content="Umbral, a first-person portal puzzle game in Spanish built with A-Frame and WebXR. The player opens two linked portals, one fuchsia and one yellow, to cross chasms, reach ledges, carry cubes to buttons and use falling speed across five rooms under a dawn sky. Plays with mouse, touch, or a Quest headset; in the spirit of Portal.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=Unbounded:wght@600;700&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color-scheme:dark;background:#0e2c35;color:#f6ecdb;font:16px/1.5 Figtree,system-ui,sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none}
+a-scene,#toque{position:fixed!important;inset:0}
+#toque{z-index:2;touch-action:none}
+[hidden]{display:none!important}
+#menu{position:fixed;inset:0;z-index:5;display:flex;overflow:auto;background:linear-gradient(90deg,#0e2c35 0,#0e2c35f2 34%,#0e2c3500 72%)}
+#menu>div{margin:auto 0;padding:32px clamp(20px,6vw,88px);width:min(560px,100%)}
+h1{font:700 clamp(40px,8vw,52px)/1.05 Unbounded,sans-serif;margin:0 0 14px}
+p{margin:0 0 20px;max-width:44ch}
+button{font:600 16px/1.2 Figtree,sans-serif;min-height:48px;border:0;border-radius:8px;cursor:pointer;color:inherit;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ir{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}
+.ir button{padding:0 26px}
+#jugar{background:#ff2f7d;color:#1c0410}#vr{background:#ffd21f;color:#241c00}
+#vr:disabled{background:#244a54;color:#bfd2cf;cursor:default}
+#aviso{font-size:15px;color:#c6d9d5;min-height:1.5em}
+#salas{display:grid;grid-template-columns:repeat(5,minmax(0,64px));gap:8px;margin:0 0 24px}
+#salas button{background:#1d4a54;font:600 18px Unbounded,sans-serif}#salas button[aria-pressed=true]{background:#e9dcc6;color:#0e2c35}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 18px;margin:0;font-size:15px}dt{font-weight:600}dd{margin:0;color:#c6d9d5}
+#mira{position:fixed;z-index:3;left:50%;top:50%;width:34px;height:44px;margin:-22px 0 0 -17px;pointer-events:none}
+#pausa{position:fixed;z-index:4;top:12px;right:12px;padding:0 18px;background:#0e2c35cc}
+#tactil{position:fixed;z-index:4;right:14px;bottom:18px;display:grid;grid-template-columns:72px 72px;gap:12px}
+#tactil button{height:72px;border-radius:50%;background:#0e2c35cc;font-size:14px}
+#tactil .a{background:#ff2f7d;color:#1c0410}#tactil .b{background:#ffd21f;color:#241c00}
+@media(max-width:600px){#menu{background:linear-gradient(0deg,#0e2c35 45%,#0e2c35d9 75%,#0e2c3560)}#menu>div{margin:auto 0 0}}
+</style>
+</head>
+<body>
+<main id="menu"><div>
+  <h1>Umbral</h1>
+  <p>Abrís un portal donde estás y otro donde querés estar. Las paredes claras los aceptan, las oscuras no.</p>
+  <div class="ir"><button id="jugar" disabled>Cargando…</button><button id="vr" disabled>Entrar en VR</button></div>
+  <p id="aviso" role="status"></p>
+  <div id="salas" role="group" aria-label="Elegir sala"></div>
+  <dl id="controles"></dl>
+</div></main>
+<svg id="mira" viewBox="0 0 34 44" hidden aria-hidden="true"><g fill="none" stroke-width="3" stroke-linecap="round"><path d="M14 4C6 7 3 14 3 22s3 15 11 18" stroke="#ff2f7d"/><path d="M20 4c8 3 11 10 11 18s-3 15-11 18" stroke="#ffd21f"/></g><circle cx="17" cy="22" r="1.8" fill="#fff"/></svg>
+<button id="pausa" hidden>Menú</button>
+<div id="tactil" hidden><button data-a="agarrar">Agarrar</button><button data-a="saltar">Saltar</button><button class="a" data-a="0" aria-label="Portal fucsia">Portal</button><button class="b" data-a="1" aria-label="Portal amarillo">Portal</button></div>
+<div id="toque"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.8.0/dist/aframe-v1.8.0.min.js"></script>
+<script src="js/niveles.js"></script>
+<script src="js/juego.js"></script>
+<a-scene umbral renderer="stencil: true; antialias: true; foveationLevel: 0.6" xr-mode-ui="enabled: false" keyboard-shortcuts="enterVR: false" loading-screen="enabled: false" webxr="requiredFeatures: local-floor">
+  <a-entity id="rig"><a-entity id="head" camera="near: 0.05; far: 900; fov: 75; active: true"></a-entity></a-entity>
+</a-scene>
+<script>
+{
+const $ = i => document.getElementById(i), U = window.UMBRAL, escena = document.querySelector('a-scene'), dedo = matchMedia('(pointer:coarse)').matches;
+const menu = si => {
+  U.jugar(!si); $('menu').hidden = !si; $('mira').hidden = $('pausa').hidden = si; $('tactil').hidden = si || !dedo;
+  if (si && document.pointerLockElement) document.exitPointerLock();
+};
+const lista = c => { $('controles').innerHTML = c.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join(''); };
+const PLANO = dedo ? [['Pulgar izquierdo', 'caminar'], ['Pulgar derecho', 'mirar'], ['Botones', 'portales, agarrar, saltar']]
+  : [['WASD y mouse', 'caminar y mirar'], ['Clic izq. / der.', 'portal fucsia / amarillo'], ['E, Espacio, R', 'agarrar, saltar, reiniciar sala']];
+const VR = [['Gatillo der. / izq.', 'portal fucsia / amarillo'], ['Joystick izq. / der.', 'caminar / girar'], ['Botón lateral', 'agarrar el cubo, soltar para tirarlo'], ['A, B', 'saltar, reiniciar sala'], ['Apretar joystick izq.', 'viñeta de confort sí o no']];
+lista(PLANO);
+const salas = () => { $('salas').innerHTML = NIVELES.map((n, i) => `<button aria-pressed="${i === U.E.nivel}" aria-label="Sala ${i + 1}: ${n.nombre}">${i + 1}</button>`).join(''); };
+$('salas').onclick = e => { const i = [...$('salas').children].indexOf(e.target.closest('button')); if (i >= 0) U.cargar(i); };
+addEventListener('umbral-nivel', salas);
+addEventListener('umbral-fin', () => { $('aviso').textContent = '¡Pasaste las cinco salas! Volvés a la primera.'; if (!escena.is('vr-mode')) menu(true); });
+addEventListener('umbral-sale-vr', () => menu(true));
+$('pausa').onclick = () => menu(true);
+document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && U.E.jugando && !escena.is('vr-mode')) menu(true); });
+$('tactil').addEventListener('pointerdown', e => {
+  const a = e.target.dataset.a; if (!a) return; e.preventDefault();
+  if (a === 'saltar') U.saltar(); else if (a === 'agarrar') U.agarrar(...U.apunte()); else U.disparar(+a, ...U.apunte());
+});
+const listo = () => {
+  salas(); $('jugar').disabled = false; $('jugar').textContent = 'Jugar acá';
+  $('jugar').onclick = () => { menu(false); if (!dedo) { try { const r = $('toque').requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* se puede arrastrar */ } } };
+};
+if (escena.hasLoaded) listo(); else escena.addEventListener('loaded', listo);
+const revisarVR = async () => {
+  let ok = false; try { ok = !!navigator.xr && await navigator.xr.isSessionSupported('immersive-vr'); } catch (e) { ok = false; }
+  $('vr').disabled = !ok; if (ok) lista(VR);
+  $('aviso').textContent = ok ? 'Visor listo.' : 'El modo VR aparece al abrir el juego en el navegador del visor.';
+};
+revisarVR(); if (navigator.xr && navigator.xr.addEventListener) navigator.xr.addEventListener('devicechange', revisarVR);
+$('vr').onclick = async () => {
+  U.activarSonido(); menu(false); $('mira').hidden = true;
+  try { await escena.enterVR(); } catch (e) { menu(true); $('aviso').textContent = 'No se pudo entrar en VR: ' + e.message; }
+};
+}
+</script>
+</body>
+</html>
